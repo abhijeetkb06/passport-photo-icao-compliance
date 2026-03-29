@@ -1,0 +1,10 @@
+*.jpg
+*.jpeg
+*.png
+*.bmp
+*.tiff
+__pycache__/
+*.pyc
+.DS_Store
+venv/
+.env
