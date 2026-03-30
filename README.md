@@ -2,6 +2,8 @@
 
 Convert any portrait photo into an ICAO-compliant JPEG for upload on the **Indian Passport Seva portal**.
 
+Uses **smart face detection** to automatically crop and position the face to match portal-accepted proportions -- no manual cropping needed.
+
 ## Output Specifications
 
 | Spec | Value |
@@ -10,8 +12,9 @@ Convert any portrait photo into an ICAO-compliant JPEG for upload on the **India
 | Aspect Ratio | 7:9 |
 | Format | JPEG (RGB) |
 | Max File Size | 250 KB |
-| Background | White preserved |
-| Approach | Crop-width (no bottom white padding) |
+| Face Width Ratio | ~60-62% of frame |
+| Head Position | ~25% from top |
+| Approach | Smart face-based crop (no bottom white padding) |
 
 ## Prerequisites
 
@@ -43,8 +46,8 @@ pip install -r requirements.txt
 
 This installs:
 - **Pillow** -- image processing (required)
-- **opencv-python** -- face detection validation (optional but recommended)
-- **numpy** -- numerical operations for OpenCV (optional)
+- **opencv-python** -- face detection and smart cropping (required for best results)
+- **numpy** -- numerical operations for OpenCV (required with opencv-python)
 
 ### Step 4: Place your photo in the project directory
 
@@ -69,20 +72,21 @@ python passport_photo_tool.py ~/Documents/my_photo.png ~/Desktop/passport_ready.
 
 ### Step 6: Review the output
 
-The tool prints a validation report showing all specs. Look for `[PASS]` on every line:
+The tool prints a validation report. Look for `[PASS]` on every line:
 
 ```
-==================================================
+=======================================================
 VALIDATION RESULTS
-==================================================
+=======================================================
   Dimensions              630x810  (req:         630x810)  [PASS]
   Format                     JPEG  (req:            JPEG)  [PASS]
   Color mode                  RGB  (req:             RGB)  [PASS]
-  File size             124.4 KB   (req:       < 250 KB)   [PASS]
-  Face width ratio         61.6%  (req:          50-75%)  [PASS]
-  Head top position        24.8%  (req:         ~20-30%)  [PASS]
-  Face center X            50.6%  (req:            ~50%)  [PASS]
-==================================================
+  File size             142.5 KB   (req:       < 250 KB)   [PASS]
+  Face width ratio         60.8%  (req:         ~60-62%)  [PASS]
+  Head top position        25.1%  (req:            ~25%)  [PASS]
+  Face center X            50.2%  (req:            ~50%)  [PASS]
+  Face bottom              72.3%  (req:         ~70-75%)  [PASS]
+=======================================================
 All mandatory specs PASS. Ready for Passport Seva upload.
 ```
 
@@ -97,45 +101,53 @@ All mandatory specs PASS. Ready for Passport Seva upload.
 ## How It Works
 
 1. **RGB Conversion** -- Handles RGBA (PNG with transparency) by compositing onto white background
-2. **Aspect Ratio Crop** -- Crops width (not height) to achieve 7:9 ratio, keeping the face centered. No white padding is added at the bottom.
-3. **Resize** -- Scales to exactly 630x810 using LANCZOS interpolation
-4. **JPEG Optimization** -- Saves with quality optimization to stay under 250 KB
-5. **Face Validation** -- (Optional) Uses OpenCV Haar cascade to verify face position and coverage
+2. **Smart Face Detection** -- Uses OpenCV Haar cascade to locate the face in the source photo
+3. **Face-Based Crop** -- Calculates a crop region so the face occupies ~61% of the frame width, with the head at ~25% from the top. This matches the proportions consistently accepted by the Passport Seva portal.
+4. **Aspect Ratio** -- Ensures exact 7:9 ratio with no white padding at the bottom. The image extends naturally to all edges.
+5. **Resize** -- Scales to exactly 630x810 using LANCZOS interpolation
+6. **JPEG Optimization** -- Saves with quality optimization to stay under 250 KB
+7. **Validation** -- Checks all output specs including face position and coverage
+
+If OpenCV is not installed, the tool falls back to a simple center-crop approach (less reliable for portal acceptance).
 
 ## Full Example
 
 ```bash
-$ python passport_photo_tool.py newcrop.png Abhijeet_630x810.jpg
+$ python passport_photo_tool.py Suman.jpg Suman_630x810.jpg
 
-Input:  newcrop.png
-Output: Abhijeet_630x810.jpg
+Input:  Suman.jpg
+Output: Suman_630x810.jpg
 
-Source: 1206x1360, RGBA, 623.3 KB, ratio=0.8868
+Source: 2000x2000, RGB, 1239.9 KB, ratio=1.0000
 
 [1/4] Converting to RGB...
-  Mode: RGBA -> RGB
+  Mode: RGB -> RGB
 
-[2/4] Cropping to 7:9 aspect ratio...
-  Cropped width: 1206 -> 1057px (removed 74px left, 75px right)
-  Result: 1057x1360, ratio=0.7772
+[2/4] Smart face-based cropping...
+  Face detected: x=594, y=509, w=847, h=847
+  Target crop width: 1388px (face 61% of frame)
+  Crop region: (323, 63) to (1711, 1847)
+  Crop size: 1388x1784
+  Result: 1388x1784, ratio=0.7780
 
 [3/4] Resizing to 630x810...
   Result: 630x810
 
 [4/4] Saving as optimized JPEG...
-  Saved at JPEG quality=95, size=124.4 KB
+  Saved at JPEG quality=95, size=142.5 KB
 
-==================================================
+=======================================================
 VALIDATION RESULTS
-==================================================
+=======================================================
   Dimensions              630x810  (req:         630x810)  [PASS]
   Format                     JPEG  (req:            JPEG)  [PASS]
   Color mode                  RGB  (req:             RGB)  [PASS]
-  File size             124.4 KB   (req:       < 250 KB)   [PASS]
-  Face width ratio         61.6%  (req:          50-75%)  [PASS]
-  Head top position        24.8%  (req:         ~20-30%)  [PASS]
-  Face center X            50.6%  (req:            ~50%)  [PASS]
-==================================================
+  File size             142.5 KB   (req:       < 250 KB)   [PASS]
+  Face width ratio         60.8%  (req:         ~60-62%)  [PASS]
+  Head top position        25.1%  (req:            ~25%)  [PASS]
+  Face center X            50.2%  (req:            ~50%)  [PASS]
+  Face bottom              72.3%  (req:         ~70-75%)  [PASS]
+=======================================================
 All mandatory specs PASS. Ready for Passport Seva upload.
 ```
 
@@ -147,6 +159,7 @@ All mandatory specs PASS. Ready for Passport Seva upload.
 - Colored shirt (to contrast with white background)
 - Taken within last 6 months
 - Good lighting on face
+- Any resolution works -- the tool handles cropping and resizing automatically
 
 ## References
 
